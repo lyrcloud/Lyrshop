@@ -222,6 +222,8 @@
   window.LyrLocale = {
     formatPrice,
     formatUsd,
+    // A USD amount in the shopper's currency (what they see and type, e.g. "under 50" in euros).
+    toLocal: (usd) => Number(usd || 0) * (locale.rates?.[activeCurrency()] || 1),
     currency: activeCurrency,
     isLocalCurrency: () => activeCurrency() !== "USD",
     country: () => locale.country,

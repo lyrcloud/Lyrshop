@@ -349,12 +349,19 @@ function uiEscape(value) {
   return String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" })[ch]);
 }
 
+// Marks the query's words (and the longer words they start) in a label: "head" marks "Headphones".
 function highlightMatch(text, query) {
-  const safe = uiEscape(text);
-  if (!query) return safe;
-  const index = String(text).toLowerCase().indexOf(query.toLowerCase());
-  if (index < 0) return safe;
-  return `${uiEscape(text.slice(0, index))}<mark>${uiEscape(text.slice(index, index + query.length))}</mark>${uiEscape(text.slice(index + query.length))}`;
+  const label = String(text || "");
+  const pattern = query && window.LyrSearch ? LyrSearch.highlighter(query) : null;
+  if (!pattern) return uiEscape(label);
+  let out = "";
+  let last = 0;
+  label.replace(pattern, (match, _word, offset) => {
+    out += `${uiEscape(label.slice(last, offset))}<mark>${uiEscape(match)}</mark>`;
+    last = offset + match.length;
+    return match;
+  });
+  return out + uiEscape(label.slice(last));
 }
 
 function debounce(fn, wait) {
@@ -370,36 +377,15 @@ function debounce(fn, wait) {
  * getProducts/getCategories supply data lazily; onChange (optional) runs as the shopper types,
  * onSubmit runs on Enter/Search without a highlighted suggestion.
  */
-// Words people say or type around what they want ("show me red shoes"); ignored when matching.
-const SEARCH_FILLER_WORDS = new Set(["a", "an", "the", "some", "any", "me", "my", "i", "i'm", "im", "want", "need",
-  "looking", "look", "for", "find", "search", "show", "get", "buy", "please", "to", "of", "can", "you"]);
-
-function normalizeSearchText(value) {
-  return String(value || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, " ").trim();
+// Matching and ranking live in search.js (LyrSearch): typos, plurals, synonyms, price words and relevance.
+// A listing's price as the shopper sees it, so "under 50" means 50 in their currency.
+function searchPriceOf(product) {
+  return window.LyrLocale?.toLocal ? LyrLocale.toLocal(product.price) : Number(product.price);
 }
 
-// Splits a query into words to match; each word also matches its singular ("backpacks" finds "backpack").
-function getSearchTerms(query) {
-  const words = normalizeSearchText(query).split(" ").filter(Boolean);
-  const meaningful = words.filter((word) => !SEARCH_FILLER_WORDS.has(word));
-  return (meaningful.length ? meaningful : words).map((word) => {
-    const forms = [word];
-    if (word.length > 4 && word.endsWith("es")) forms.push(word.slice(0, -2));
-    if (word.length > 3 && word.endsWith("s")) forms.push(word.slice(0, -1));
-    return forms;
-  });
-}
-
-// True when every search word appears somewhere in the given fields.
-function matchesSearch(fields, terms) {
-  if (!terms.length) return true;
-  const text = ` ${normalizeSearchText(fields.join(" "))} `;
-  return terms.every((forms) => forms.some((form) => text.includes(form)));
-}
-
-function productSearchFields(product) {
-  return [product.name, product.brand, product.description, product.category, product.subcategory];
+// Products matching a query, best first: { results: [{ product, score }], parsed, relaxed }.
+function searchProducts(products, query, options = {}) {
+  return LyrSearch.search(products, query, { priceOf: searchPriceOf, ...options });
 }
 
 const VOICE_ERRORS = {
@@ -570,15 +556,17 @@ function initSearchBox({ form, getProducts, getCategories, onChange, onSubmit, i
       close();
       return;
     }
-    const terms = getSearchTerms(query);
     const category = select.value;
-    const products = getProducts()
-      .filter((p) => (!category || p.category === category) && matchesSearch(productSearchFields(p), terms))
-      .slice(0, 6);
-    const brands = [...new Set(getProducts().map((p) => p.brand).filter((b) => b && matchesSearch([b], terms)))].slice(0, 3);
-    const categories = getCategories().filter((c) => matchesSearch([c.label, c.name], terms)).slice(0, 3);
+    const all = getProducts();
+    const found = searchProducts(all, query, { typing: true, filter: category ? (p) => p.category === category : null });
+    const products = found.results.slice(0, 6).map((r) => r.product);
+    const brands = [...new Set(all.map((p) => p.brand).filter(Boolean))]
+      .filter((b) => LyrSearch.matchLabel(found.parsed, b)).slice(0, 3);
+    const categories = getCategories().filter((c) => LyrSearch.matchLabel(found.parsed, `${c.label} ${c.name}`)).slice(0, 3);
+    const fixed = found.parsed.corrected;
 
     const rows = [
+      ...(fixed ? [{ kind: "Did you mean", label: fixed, search: fixed }] : []),
       ...products.map((p) => ({ kind: "Product", label: p.name, meta: formatPrice(p.price),
         href: `product.html?id=${encodeURIComponent(p.id)}`, image: p.image_url })),
       ...brands.map((b) => ({ kind: "Brand", label: b, href: `brands.html?b=${encodeURIComponent(b)}` })),
@@ -586,9 +574,9 @@ function initSearchBox({ form, getProducts, getCategories, onChange, onSubmit, i
     ];
     list.innerHTML = rows.length
       ? rows.map((row, i) => `
-        <li role="option" id="suggestion-${i}" aria-selected="false" data-href="${uiEscape(row.href)}">
-          ${row.image ? `<img src="${uiEscape(row.image)}" alt="" loading="lazy" />` : `<span class="suggestion-icon" aria-hidden="true">${row.kind === "Brand" ? "★" : "▦"}</span>`}
-          <span class="suggestion-label">${highlightMatch(row.label, query)}</span>
+        <li role="option" id="suggestion-${i}" aria-selected="false" ${row.search ? `data-search="${uiEscape(row.search)}"` : `data-href="${uiEscape(row.href)}"`}>
+          ${row.image ? `<img src="${uiEscape(row.image)}" alt="" loading="lazy" />` : `<span class="suggestion-icon" aria-hidden="true">${row.search ? "⌕" : row.kind === "Brand" ? "★" : "▦"}</span>`}
+          <span class="suggestion-label">${highlightMatch(row.label, fixed ? `${query} ${fixed}` : query)}</span>
           <span class="suggestion-meta">${uiEscape(row.meta || row.kind)}</span>
         </li>`).join("")
       : `<li class="suggestion-empty">No matches for "${uiEscape(query)}" yet</li>`;
@@ -611,11 +599,22 @@ function initSearchBox({ form, getProducts, getCategories, onChange, onSubmit, i
     else if (event.key === "ArrowUp") { event.preventDefault(); setActive(activeIndex - 1); }
     else if (event.key === "Escape") { close(); }
   });
+  // A "Did you mean" row searches the corrected words; the others open their page.
+  function choose(item) {
+    if (item.dataset.search) {
+      input.value = item.dataset.search;
+      clear.hidden = false;
+      close();
+      onSubmit(input.value.trim(), select.value);
+    } else {
+      window.location.href = item.dataset.href;
+    }
+  }
   list.addEventListener("mousedown", (event) => {
-    const item = event.target.closest("[data-href]");
+    const item = event.target.closest("[data-href], [data-search]");
     if (!item) return;
     event.preventDefault();
-    window.location.href = item.dataset.href;
+    choose(item);
   });
   select.addEventListener("change", () => {
     if (onChange) onChange(input.value.trim(), select.value);
@@ -632,7 +631,7 @@ function initSearchBox({ form, getProducts, getCategories, onChange, onSubmit, i
     event.preventDefault();
     const active = options()[activeIndex];
     if (active) {
-      window.location.href = active.dataset.href;
+      choose(active);
       return;
     }
     close();

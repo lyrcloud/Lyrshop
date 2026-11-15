@@ -38,6 +38,8 @@ let activeBrand = pageParams.get("brand") || "";
 let activeEvent = pageParams.get("event") || "";
 const DEFAULT_SORT = "nearby";
 let activeSort = pageParams.get("sort") || DEFAULT_SORT;
+// The last search's outcome (corrections, close matches, price words) for the results heading.
+let searchOutcome = null;
 // "country" or "region" keeps only items listed near the shopper; empty shows everywhere.
 let activeNear = pageParams.get("near") || "";
 // eBay-style filters: condition group (new, open_box, refurbished, used, for_parts) and buying format.
@@ -64,6 +66,8 @@ const localScore = (product) =>
 const shownWhileBrowsing = (product) => product.local_fit > -0.35;
 
 const SORTS = {
+  // While searching: how well each listing matches the words, then the shopper's place (see getFilteredProducts).
+  relevance: { label: "Best match", compare: null },
   // Like a local marketplace: nearest first, then the prices that suit the shopper's country, then newest.
   nearby: { label: "Best for your location", compare: (a, b) => localScore(b) - localScore(a) || byNewest(a, b) },
   latest: { label: "Latest uploads", compare: byNewest },
@@ -249,14 +253,24 @@ function getFilteredProducts() {
     filtered = filtered.filter(shownWhileBrowsing);
   }
 
+  searchOutcome = null;
   if (searchQuery.trim()) {
-    const terms = getSearchTerms(searchQuery);
+    const found = searchProducts(filtered, searchQuery, { all: allProducts });
+    const scores = new Map(found.results.map((r) => [r.product.id, r.score]));
     // What the stores found for this very search counts as a match even when its card text doesn't say the words.
     const query = searchQuery.trim().toLowerCase();
-    filtered = filtered.filter((p) => p.sourced_for === query || matchesSearch(productSearchFields(p), terms));
+    filtered.forEach((p) => { if (p.sourced_for === query && !scores.has(p.id)) scores.set(p.id, 1); });
+    filtered = filtered.filter((p) => scores.has(p.id));
+    searchOutcome = { ...found, scores };
+    // "Best match" (and the default sort while searching) ranks by how well each listing matches, then by the
+    // shopper's place; the other sorts keep their own order.
+    if (activeSort === "relevance" || activeSort === DEFAULT_SORT) {
+      return [...filtered].sort((a, b) => scores.get(b.id) - scores.get(a.id) || localScore(b) - localScore(a)
+        || b.trending - a.trending || byNewest(a, b));
+    }
   }
 
-  const sort = SORTS[activeSort] || SORTS[DEFAULT_SORT];
+  const sort = SORTS[activeSort === "relevance" ? DEFAULT_SORT : activeSort] || SORTS[DEFAULT_SORT];
   return sort.compare ? [...filtered].sort(sort.compare) : filtered;
 }
 
@@ -316,7 +330,17 @@ function renderListingControls() {
       "All brands", "brand", "Brands will appear here as sellers add them.");
   } else if (searchQuery) {
     heading.textContent = `Results for "${searchQuery}"`;
-    subheading.textContent = "Matching names, brands and descriptions";
+    const outcome = searchOutcome || {};
+    const parsed = outcome.parsed || {};
+    // Price words are in the shopper's currency; formatPrice takes USD.
+    const shown = (amount) => formatPrice(amount / (LyrLocale.toLocal ? LyrLocale.toLocal(1) : 1));
+    const price = parsed.min != null && parsed.max != null ? `priced ${shown(parsed.min)}–${shown(parsed.max)}`
+      : parsed.max != null ? `up to ${shown(parsed.max)}` : parsed.min != null ? `from ${shown(parsed.min)}` : "";
+    subheading.textContent = [
+      parsed.corrected ? `Showing results for "${parsed.corrected}"` : "",
+      outcome.relaxed ? "No listing has every word, so these are the closest matches" : "",
+      price ? `Only items ${price}` : "",
+    ].filter(Boolean).join(" · ") || "Best matches first";
     filters.innerHTML = "";
   } else if (activeCategory !== "All") {
     heading.textContent = categoryLabel(activeCategory);
@@ -660,8 +684,9 @@ function bindHeroSlider() {
 
 // keepCount re-renders with as many cards as were already showing (fresh data arriving), so the page doesn't jump.
 function refreshListing(keepCount = false) {
+  const products = getFilteredProducts();
   renderListingControls();
-  renderProductCards(getFilteredProducts(), keepCount);
+  renderProductCards(products, keepCount);
   syncListingUrl();
 }
 
