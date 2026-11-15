@@ -1044,7 +1044,7 @@ function bindAuction(product) {
 
 function bindOffers(product) {
   const button = document.getElementById("offer-button");
-  if (!product.best_offer?.enabled || isAuctionListing(product) || product.source === "affiliate") return;
+  if (!product.best_offer?.enabled || isAuctionListing(product) || product.source === "affiliate" || isPropertyListing(product)) return;
   button.hidden = false;
   document.getElementById("price-label").textContent = "Buy It Now";
   const dialog = document.getElementById("offer-dialog");
@@ -1232,7 +1232,7 @@ function deliveryWindow(estimate) {
 }
 
 async function renderShippingEstimate(product) {
-  if (product.source === "affiliate") return;  // The brand ships it; see renderAffiliate.
+  if (product.source === "affiliate" || isPropertyListing(product)) return;  // Nothing ships; see renderAffiliate/renderProperty.
   const box = document.getElementById("shipping-estimate");
   const code = LyrLocale.country() || "US";
   const place = LyrLocale.countryName(code);
@@ -1335,6 +1335,78 @@ function affiliateLink(product, className, label) {
   link.rel = product.affiliate.network === "direct" ? "nofollow noopener" : "sponsored nofollow noopener";
   link.textContent = label;
   return link;
+}
+
+// Land, homes and commercial space (category RealEstate) are classified ads: the buyer messages the seller
+// (POST /market/inquiries) and they deal directly. No cart, quantity, shipping or Lyrshop payment.
+function isPropertyListing(product) {
+  return product.category === "RealEstate";
+}
+
+function renderProperty(product) {
+  const contact = (className, id) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = className;
+    button.id = id;
+    button.textContent = "Contact the seller";
+    button.addEventListener("click", () => openContact(product));
+    return button;
+  };
+  document.getElementById("buy-now-button").replaceWith(contact("button buy-now-button", "buy-now-button"));
+  document.getElementById("buy-bar-button").replaceWith(contact("button buy-bar-button", "buy-bar-button"));
+  document.getElementById("detail-cart-button").remove();
+  document.getElementById("wholesale-box").hidden = true;
+  document.getElementById("quantity-select").closest("div")?.remove();
+  document.getElementById("price-label").textContent = /rent|let\b/i.test(product.subcategory || "") ? "Rent" : "Asking price";
+  const place = [product.location?.city, product.location?.country ? LyrLocale.countryName(product.location.country) : ""]
+    .filter(Boolean).join(", ");
+  document.querySelector(".shipping-box").innerHTML = `
+    <div>
+      <strong>Location</strong>
+      <span>${escapeHtml(place || "Ask the seller")}</span>
+    </div>
+    <div>
+      <strong>How it works</strong>
+      <span>Message the seller to ask questions or arrange a viewing. You deal with them directly; Lyrshop doesn't take payment for property.</span>
+    </div>
+    <div>
+      <strong>Stay safe</strong>
+      <span>See the property in person and check the seller's ownership papers before paying any deposit.</span>
+    </div>`;
+  const dialog = document.getElementById("contact-dialog");
+  const error = document.getElementById("contact-error");
+  document.getElementById("contact-cancel").addEventListener("click", () => dialog.close());
+  document.getElementById("contact-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    error.textContent = "";
+    const message = document.getElementById("contact-message").value.trim();
+    if (message.length < 10) {
+      error.textContent = "Write a short message (at least 10 characters).";
+      return;
+    }
+    const submit = document.getElementById("contact-submit");
+    submit.disabled = true;
+    try {
+      const reply = await authApi("/market/inquiries", { method: "POST", body: {
+        product_id: product.id, message, phone: document.getElementById("contact-phone").value,
+      } });
+      dialog.close();
+      showToast(reply.message, { tone: "success" });
+    } catch (failure) {
+      error.textContent = failure.message;
+    } finally {
+      submit.disabled = false;
+    }
+  });
+}
+
+function openContact(product) {
+  if (!requireSignIn()) return;
+  document.getElementById("contact-item").textContent = `${product.name} · ${formatPrice(product.price)}`;
+  document.getElementById("contact-error").textContent = "";
+  document.getElementById("contact-dialog").showModal();
+  document.getElementById("contact-message").focus();
 }
 
 function renderAffiliate(product) {
@@ -1461,6 +1533,7 @@ async function initProductDetail() {
   bindShare(product);
   bindBuyBar(product);
   if (product.source === "affiliate") renderAffiliate(product);
+  if (isPropertyListing(product)) renderProperty(product);
   if (isAuctionListing(product)) bindAuction(product);
   bindOffers(product);
   renderAskLyrbot(product);

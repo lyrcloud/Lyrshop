@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" />
-  <link rel="stylesheet" href="styles.css?v=20261108-3" />
+  <link rel="stylesheet" href="styles.css?v=20261115-1" />
 </head>
 <body>
   <header class="header">
@@ -254,6 +254,28 @@
     </form>
   </dialog>
 
+  <dialog class="market-dialog" id="contact-dialog" aria-labelledby="contact-title">
+    <form method="dialog" id="contact-form" novalidate>
+      <h2 id="contact-title">Contact the seller</h2>
+      <p class="offer-item" id="contact-item"></p>
+      <label>Your message
+        <textarea id="contact-message" maxlength="2000" rows="5" required
+          placeholder="e.g. Is this still available? I'd like to arrange a viewing on Saturday."></textarea>
+      </label>
+      <label>Phone number (optional)
+        <input type="tel" id="contact-phone" maxlength="40" autocomplete="tel" />
+      </label>
+      <p class="field-hint">The seller gets your message, your email and your phone number if you add it, and replies to you
+        directly. Lyrshop doesn't take payment for property: see it in person and check the seller's ownership papers
+        before you pay any deposit.</p>
+      <p class="option-error" id="contact-error" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="button" class="button button-secondary" id="contact-cancel">Cancel</button>
+        <button type="submit" class="button buy-now-button" id="contact-submit">Send message</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog class="market-dialog" id="bid-history-dialog" aria-labelledby="bid-history-title">
     <form method="dialog">
       <h2 id="bid-history-title">Bid history</h2>
@@ -299,11 +321,11 @@
 
   <script src="auth.js?v=20261023-1"></script>
   <script src="locale.js?v=20261114-1"></script>
-  <script src="categories.js?v=20261025-1"></script>
+  <script src="categories.js?v=20261115-1"></script>
   <script src="search.js?v=20261114-1"></script>
   <script src="ui.js?v=20261114-1"></script>
   <script src="sizing.js?v=20261018-1"></script>
-  <script src="product.js?v=20261108-2"></script>
+  <script src="product.js?v=20261115-1"></script>
   <script src="footer.js?v=20261108-2"></script>
   <script src="lyrbot.js?v=20261107-1"></script>
 </body>

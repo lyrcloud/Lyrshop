@@ -805,6 +805,8 @@ function productCardHtml(product, index) {
           ? `<a class="button button-primary add-cart-btn" href="${productUrl}">${auctionLive(product) ? "Place bid" : "View auction"}</a>`
           : product.source === "affiliate"
           ? `<a class="button button-primary add-cart-btn" href="${productUrl}">View deal</a>`
+          : product.category === "RealEstate"
+          ? `<a class="button button-primary add-cart-btn" href="${productUrl}">View property</a>`
           : `<button type="button" class="button button-primary add-cart-btn" data-add="${escapeHtml(product.id)}">Add to Cart</button>`}
       </div>
     </article>`;

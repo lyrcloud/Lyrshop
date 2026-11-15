@@ -2,7 +2,7 @@
 // `name` is the stable key saved on products; `label` is what shoppers see. Keep existing names unchanged.
 // `featured` categories get an image tile on the home page; the rest still appear in menus and filters. Categories
 // without an image_url show a photo from one of their listings, or their `icon` until they have one.
-const LYRSHOP_CATEGORIES_VERSION = 4;
+const LYRSHOP_CATEGORIES_VERSION = 5;
 const LYRSHOP_CATEGORIES_VERSION_KEY = "lyrshopCategoriesVersion";
 const LYRSHOP_IMAGE = (id) => `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=320&q=70`;
 
@@ -71,7 +71,7 @@ const LYRSHOP_DEFAULT_CATEGORIES = [
     subcategories: [
       "Laptops", "Desktops & all-in-ones", "Tablets & e-readers", "Monitors", "Keyboards & mice",
       "Networking & Wi-Fi", "Storage & memory", "PC components", "Printers, ink & scanners",
-      "Computer accessories", "Software",
+      "Computer accessories", "Software", "Graphics cards (GPUs)", "Processors (CPUs)", "AI & server hardware",
     ],
   },
   {
@@ -82,7 +82,8 @@ const LYRSHOP_DEFAULT_CATEGORIES = [
     subcategories: [
       "Cameras & lenses", "TVs & projectors", "Smart home & security", "Drones & action cams", "VR & AR headsets",
       "Wearable tech", "Batteries & power", "Cables & tech accessories", "Gadgets & gizmos", "3D printers",
-      "Electronic components & DIY",
+      "Electronic components & DIY", "Chips & semiconductors", "Development boards & kits",
+      "Smart locks & door security",
     ],
   },
   {
@@ -206,7 +207,7 @@ const LYRSHOP_DEFAULT_CATEGORIES = [
       "Headlights & LED lighting", "Seat covers & interior", "Racks, covers & exterior", "Car wash & detailing",
       "Dash cams & car electronics", "EV charging & accessories", "Tuning & performance", "Garage & repair tools",
       "Trailers & towing", "Motorbike parts & riding gear", "Cars, trucks & SUVs", "Motorbikes & scooters",
-      "ATVs, RVs & other rides", "Marine & boat parts",
+      "ATVs, RVs & other rides", "Marine & boat parts", "Engines & transmissions", "Aero & body kits",
     ],
   },
   {
@@ -228,7 +229,8 @@ const LYRSHOP_DEFAULT_CATEGORIES = [
       "Commercial kitchen", "Shop fittings & POS", "Packaging & mailers", "Safety gear & PPE",
       "Industrial power tools", "Electrical & wiring", "Test & measurement tools", "Medical & lab supplies",
       "Print & signage", "Cleaning & janitorial", "Welding", "Hydraulics & pneumatics", "Heavy machinery & parts",
-      "Containers & prefab structures", "Wholesale lots",
+      "Containers & prefab structures", "Wholesale lots", "Mechanical parts & bearings",
+      "Motors, engines & gearboxes", "Aerospace & aviation parts",
     ],
   },
   {
@@ -339,6 +341,17 @@ const LYRSHOP_DEFAULT_CATEGORIES = [
     subcategories: [
       "Concerts & festivals", "Sports events", "Theater & shows", "Local events", "Experiences & tours",
       "Classes & workshops", "Gift cards & vouchers",
+    ],
+  },
+  {
+    // Classified ads: buyers contact the seller (product.js renderProperty); Lyrshop takes no payment.
+    name: "RealEstate",
+    label: "Real Estate & Land",
+    featured: true,
+    image_url: LYRSHOP_IMAGE("1568605114967-8130f3a36994"),
+    subcategories: [
+      "Land & plots", "Houses for sale", "Apartments & condos", "Farms & ranches", "Commercial property",
+      "Homes for rent", "Rooms & shared housing", "Vacation homes", "New developments", "International property",
     ],
   },
   {

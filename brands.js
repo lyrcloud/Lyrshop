@@ -5,11 +5,14 @@ const BRAND_COUNTRY_KEY = "lyrshopBrandsCountry";
 const BRAND_TIER_LABELS = { luxury: "Luxury", premium: "Premium", mainstream: "Everyday", value: "Value" };
 const BRAND_MARKETS_SHOWN = 24;
 const BRANDS_PER_GROUP = 8;
+// How far a brand reaches (GET /brands/directory "scope"): worldwide, several continents, one continent, one country.
+const BRAND_SCOPE_LABELS = { global: "Global", international: "International", regional: "Regional", national: "National" };
 
 const brandParams = new URLSearchParams(window.location.search);
 const brandState = {
   kind: brandParams.get("kind") || "",
   sector: brandParams.get("sector") || "",
+  scope: BRAND_SCOPE_LABELS[brandParams.get("scope")] ? brandParams.get("scope") : "",
   letter: "",
   q: brandParams.get("q") || "",
   local: brandParams.get("local") === "1",
@@ -28,6 +31,7 @@ const brandEls = {
   search: document.getElementById("brands-search"),
   local: document.getElementById("brands-local"),
   sectors: document.getElementById("brands-sectors"),
+  scopes: document.getElementById("brands-scopes"),
   letters: document.getElementById("brands-letters"),
   count: document.getElementById("brands-count"),
   grid: document.getElementById("brands-grid"),
@@ -80,6 +84,7 @@ function brandCard(brand) {
         <strong>${brandEscape(brand.name)}</strong>
         <span class="brand-tile-sector">${brandEscape(sector)}${brand.kinds.length > 1 ? " · Brand & store" : ""}</span>
         <span class="brand-tags">
+          <span class="brand-tag brand-tag-scope brand-scope-${brandEscape(brand.scope || "global")}">${brandEscape(BRAND_SCOPE_LABELS[brand.scope] || "Global")}</span>
           <span class="brand-tag${local}">${brandEscape(availabilityLabel(brand, brandState.country))}</span>
           ${brand.listings ? '<span class="brand-tag brand-tag-count">On Lyrshop</span>' : ""}
         </span>
@@ -94,6 +99,7 @@ function directoryQuery() {
   if (brandState.country) params.set("country", brandState.country);
   if (brandState.kind) params.set("kind", brandState.kind);
   if (brandState.sector) params.set("sector", brandState.sector);
+  if (brandState.scope) params.set("scope", brandState.scope);
   if (brandState.letter) params.set("letter", brandState.letter);
   if (brandState.q) params.set("q", brandState.q);
   if (brandState.local) params.set("local", "1");
@@ -126,6 +132,14 @@ async function loadDirectory() {
 }
 
 function renderFacets(facets) {
+  const scopes = facets.scopes || [];
+  if (brandEls.scopes) {
+    const all = scopes.reduce((sum, s) => sum + s.count, 0);
+    brandEls.scopes.innerHTML = [
+      `<button type="button" class="filter-chip${brandState.scope ? "" : " active"}" data-scope="">All reaches <span>${all}</span></button>`,
+      ...scopes.map((s) => `<button type="button" class="filter-chip${brandState.scope === s.key ? " active" : ""}" data-scope="${brandEscape(s.key)}" ${s.count ? "" : "disabled"}>${brandEscape(s.label)} <span>${s.count}</span></button>`),
+    ].join("");
+  }
   const sectors = facets.sectors || [];
   brandEls.sectors.innerHTML = [
     `<button type="button" class="filter-chip${brandState.sector ? "" : " active"}" data-sector="">All sectors</button>`,
@@ -170,6 +184,7 @@ function renderDirectory() {
     return;
   }
   brandEls.grid.className = "brands-grid";
+  const total = brandState.brands.length;
   brandEls.grid.innerHTML = brandState.brands.slice(0, brandState.shown).map(brandCard).join("");
   brandEls.more.hidden = brandState.shown >= total;
   brandEls.more.textContent = `Show more (${total - brandState.shown} left)`;
@@ -217,6 +232,13 @@ function initDirectory() {
   }, 250));
   brandEls.local.addEventListener("change", () => {
     brandState.local = brandEls.local.checked;
+    loadDirectory();
+  });
+  brandEls.scopes?.addEventListener("click", (event) => {
+    const chip = event.target.closest("[data-scope]");
+    if (!chip || chip.disabled) return;
+    brandState.scope = chip.dataset.scope;
+    brandState.letter = "";
     loadDirectory();
   });
   brandEls.sectors.addEventListener("click", (event) => {
