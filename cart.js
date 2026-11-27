@@ -608,7 +608,7 @@ function renderTotals() {
   amountDueRow.hidden = money.due === money.total;
   document.getElementById("amount-due").textContent = formatPrice(money.due);
   checkoutButton.textContent = checkoutInProgress ? checkoutButton.textContent
-    : quote && cart.length && money.due === 0 ? "Place order" : "Checkout with Stripe";
+    : quote && cart.length && money.due === 0 ? "Place order" : cardLabel();
 
   const signedIn = Boolean(getCurrentUser());
   const available = quote?.points_available || 0;
@@ -665,7 +665,7 @@ function setCheckoutState(message, inProgress = false) {
   if (checkoutStatus) checkoutStatus.textContent = message || "";
   if (checkoutButton) {
     checkoutButton.disabled = inProgress || !cart.length;
-    checkoutButton.textContent = inProgress ? "Starting checkout..." : "Checkout with Stripe";
+    checkoutButton.textContent = inProgress ? "Starting checkout..." : cardLabel();
   }
 }
 
@@ -912,12 +912,23 @@ const lyrpayBox = document.getElementById("lyrpay-checkout");
 const lyrpayEmail = document.getElementById("lyrpay-email");
 const lyrpayStatus = document.getElementById("lyrpay-status");
 
+// Lyrpay is the Lyr apps' default way to pay: while it's on, its button leads and the card checkout is the alternative
+function cardLabel() {
+  return lyrpayLive ? "Or pay by card" : "Checkout with Stripe";
+}
+
 function renderLyrpay() {
   const currency = LyrLocale.currency();
+  const lyrpayButton = document.getElementById("lyrpay-button");
+  lyrpayButton.classList.toggle("button-primary", lyrpayLive);
+  lyrpayButton.classList.toggle("google-button", !lyrpayLive);
+  checkoutButton.classList.toggle("button-primary", !lyrpayLive);
+  checkoutButton.classList.toggle("button-secondary", lyrpayLive);
+  if (!checkoutInProgress && checkoutButton.textContent !== "Place order") checkoutButton.textContent = cardLabel();
   if (lyrpayLive) {
     lyrpayBox.hidden = !cart.length;
     document.getElementById("lyrpay-note").textContent =
-      "Or pay from your Lyrpay balance: approve it in one tap on lyrpay.com, with no card fees. Refunds go straight back to your balance.";
+      "Pay from your Lyrpay balance: approve it in one tap on lyrpay.com, with no card fees. Your Lyr account works there, and refunds go straight back to your balance.";
     lyrpayEmail.hidden = true;
     return;
   }
