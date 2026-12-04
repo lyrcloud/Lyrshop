@@ -435,15 +435,28 @@ function openRequestedEdit() {
   requestedEditId = "";
 }
 
+const PRODUCT_PAGE_SIZE = 2500; // the backend's most per page (backend/app.py LIST_PAGE_MAX)
+
 async function loadCurrentProducts(session) {
   const url = isStaffRole(session.role)
     ? `${API_BASE_URL}/products?include_drafts=1`
     : `${API_BASE_URL}/products?include_drafts=1&seller=${encodeURIComponent(session.email)}`;
   try {
     // The token lets staff see each listing's CJ link and cost, which shoppers don't get.
-    const res = await fetch(url, { headers: sessionHeaders() });
-    const json = await res.json();
-    adminProducts = json.products || [];
+    // The whole catalog is too big for one reply (Lambda's 6 MB limit), so read the first page, then the rest at once.
+    const readPage = async (offset) => {
+      const res = await fetch(`${url}&offset=${offset}&limit=${PRODUCT_PAGE_SIZE}`, { headers: sessionHeaders() });
+      const json = await res.json();
+      if (!res.ok || !Array.isArray(json.products)) throw new Error(json.message || `HTTP ${res.status}`);
+      return json;
+    };
+    const first = await readPage(0);
+    const offsets = [];
+    for (let offset = first.next_offset; offset != null && offset < (first.total || 0); offset += PRODUCT_PAGE_SIZE) offsets.push(offset);
+    const rest = await Promise.all(offsets.map(readPage));
+    const byId = new Map();
+    [first, ...rest].forEach((page) => page.products.forEach((product) => byId.set(product.id, product)));
+    adminProducts = [...byId.values()];
     adminProductsLoaded = true;
     const known = new Set(adminProducts.map((product) => product.id));
     [...selectedProductIds].forEach((id) => { if (!known.has(id)) selectedProductIds.delete(id); });
