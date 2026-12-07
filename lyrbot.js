@@ -196,3 +196,13 @@
     ask(text);
   });
 })();
+
+// The "Contact us" form (lyrsoft.com/lyr-leads.js, from the Lyrsoft repo): each message goes on the Lyrshop leads
+// sheet in Lyrsoft Work and into the support@lyrshop.com inbox. It sits bottom left, clear of Lyrbot.
+(function () {
+  var s = document.createElement('script');
+  s.src = 'https://lyrsoft.com/lyr-leads.js';
+  s.defer = true;
+  s.dataset.product = 'lyrshop';
+  document.head.appendChild(s);
+})();
