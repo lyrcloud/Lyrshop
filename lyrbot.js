@@ -204,5 +204,6 @@
   s.src = 'https://lyrsoft.com/lyr-leads.js';
   s.defer = true;
   s.dataset.product = 'lyrshop';
+  s.dataset.offset = 'var(--bottom-nav-h)'; // above the phone bottom bar
   document.head.appendChild(s);
 })();
